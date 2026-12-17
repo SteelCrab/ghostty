@@ -35,6 +35,9 @@ protocol TerminalViewModel: ObservableObject {
 
     /// The pill overlay should be visible.
     var pillOverlayIsVisible: Bool { get }
+
+    /// True if this window can show the command help bar at the bottom.
+    var showsCommandHelpBar: Bool { get }
 }
 
 /// The main terminal view. This terminal view supports splits.
@@ -57,6 +60,10 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @FocusedValue(\.ghosttySurfaceView) private var focusedSurface
     @FocusedValue(\.ghosttySurfacePwd) private var surfacePwd
     @FocusedValue(\.ghosttySurfaceCellSize) private var cellSize
+
+    // The user can hide the command help bar with the View menu.
+    @AppStorage(AppDelegate.commandHelpBarVisibleKey, store: UserDefaults.ghostty)
+    private var commandHelpBarVisible = true
 
     // The pwd of the focused surface as a URL
     private var pwdURL: URL? {
@@ -103,6 +110,15 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         }
                         .frame(idealWidth: lastFocusedSurface?.value?.initialSize?.width,
                                idealHeight: lastFocusedSurface?.value?.initialSize?.height)
+
+                    if viewModel.showsCommandHelpBar,
+                       commandHelpBarVisible,
+                       let appDelegate = NSApp.delegate as? AppDelegate {
+                        CommandHelpBar(appDelegate: appDelegate, config: ghostty.config) { action in
+                            guard let surfaceView = lastFocusedSurface?.value else { return }
+                            delegate?.performAction(action, on: surfaceView)
+                        }
+                    }
                 }
                 // Ignore safe area to extend up in to the titlebar region if we have the "hidden" titlebar style
                 .ignoresSafeArea(.container, edges: ghostty.config.macosTitlebarStyle == .hidden ? .top : [])

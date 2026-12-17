@@ -17,7 +17,7 @@ class AppDelegate: NSObject,
         category: String(describing: AppDelegate.self)
     )
 
-    enum Appearance {
+    enum Appearance: String {
         case system
         case light
         case dark
@@ -118,8 +118,16 @@ class AppDelegate: NSObject,
     /// This is the current configuration from the Ghostty configuration that we need.
     private var derivedConfig: DerivedConfig = DerivedConfig()
 
-    /// The application appearance selected for this session.
-    private(set) var appearanceOverride: Appearance?
+    /// The application appearance selected by the user. A nil value means that we
+    /// use the appearance from the configuration. We save it in user defaults so
+    /// that it stays the same after a restart.
+    @Published private(set) var appearanceOverride: Appearance?
+
+    /// The user defaults key for ``appearanceOverride``.
+    static let appearanceOverrideKey = "AppearanceOverride"
+
+    /// The user defaults key that shows or hides the command help bar.
+    static let commandHelpBarVisibleKey = "CommandHelpBarVisible"
 
     /// The ghostty global state. Only one per process.
     let ghostty: Ghostty.App
@@ -231,7 +239,16 @@ class AppDelegate: NSObject,
             // a desirable behavior to NOT have happen for a terminal, so this is a win.
             // Manual autofill via the `Edit => AutoFill` menu item still work as expected.
             "NSAutoFillHeuristicControllerEnabled": false,
+
+            // Show the command help bar at the bottom of terminal windows.
+            Self.commandHelpBarVisibleKey: true,
         ])
+
+        // Restore the appearance that the user selected last time. We do this
+        // before windows are restored so that they open with this appearance.
+        appearanceOverride = UserDefaults.ghostty
+            .string(forKey: Self.appearanceOverrideKey)
+            .flatMap(Appearance.init(rawValue:))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -925,10 +942,16 @@ class AppDelegate: NSObject,
         updateAppIcon(from: config)
     }
 
-    /// Temporarily override the configured application appearance for this session.
-    /// A nil appearance restores the configured appearance.
+    /// Override the configured application appearance. A nil appearance restores
+    /// the configured appearance. We save the value so it stays after a restart.
     func setAppearance(_ appearance: Appearance?) {
         appearanceOverride = appearance
+        if let appearance {
+            UserDefaults.ghostty.set(appearance.rawValue, forKey: Self.appearanceOverrideKey)
+        } else {
+            UserDefaults.ghostty.removeObject(forKey: Self.appearanceOverrideKey)
+        }
+
         syncAppearance(config: ghostty.config)
 
         NSApplication.shared.windows
@@ -1104,6 +1127,23 @@ class AppDelegate: NSObject,
         // ones that we hid.
         hiddenState?.restore()
         hiddenState = nil
+    }
+
+    @IBAction func toggleCommandHelpBar(_ sender: Any?) {
+        let ud = UserDefaults.ghostty
+        ud.set(!ud.bool(forKey: Self.commandHelpBarVisibleKey), forKey: Self.commandHelpBarVisibleKey)
+    }
+
+    @IBAction func useAutomaticAppearance(_ sender: Any?) {
+        setAppearance(nil)
+    }
+
+    @IBAction func useLightAppearance(_ sender: Any?) {
+        setAppearance(.light)
+    }
+
+    @IBAction func useDarkAppearance(_ sender: Any?) {
+        setAppearance(.dark)
     }
 
     @IBAction func bringAllToFront(_ sender: Any) {
@@ -1381,6 +1421,23 @@ extension AppDelegate: NSMenuItemValidation {
             // Float on top items only active if the key window is a primary
             // terminal window (not quick terminal).
             return NSApp.keyWindow is TerminalWindow
+
+        case #selector(toggleCommandHelpBar(_:)):
+            item.state = UserDefaults.ghostty.bool(forKey: Self.commandHelpBarVisibleKey) ? .on : .off
+            return true
+
+        case #selector(useAutomaticAppearance(_:)):
+            // The "system" override also follows macOS, so we show it as automatic.
+            item.state = (appearanceOverride == nil || appearanceOverride == .system) ? .on : .off
+            return true
+
+        case #selector(useLightAppearance(_:)):
+            item.state = appearanceOverride == .light ? .on : .off
+            return true
+
+        case #selector(useDarkAppearance(_:)):
+            item.state = appearanceOverride == .dark ? .on : .off
+            return true
 
         case #selector(undo(_:)):
             if undoManager.canUndo {

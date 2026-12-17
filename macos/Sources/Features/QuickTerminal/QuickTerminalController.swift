@@ -7,6 +7,9 @@ import GhosttyKit
 class QuickTerminalController: BaseTerminalController {
     override var windowNibName: NSNib.Name? { "QuickTerminal" }
 
+    /// The quick terminal is a small drop-down terminal, so we keep it free of the command help bar.
+    override var showsCommandHelpBar: Bool { false }
+
     /// The position for the quick terminal.
     let position: QuickTerminalPosition
 
