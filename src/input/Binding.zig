@@ -724,6 +724,8 @@ pub const Action = union(enum) {
     /// This does not modify the configuration. The selected theme remains in
     /// effect across configuration reloads, including changes to `window-theme`,
     /// until another `set_window_theme` action or the application restarts.
+    /// On macOS, the selected theme also remains in effect after a restart.
+    /// Use `config` to go back to the configured `window-theme`.
     ///
     /// Valid values:
     ///

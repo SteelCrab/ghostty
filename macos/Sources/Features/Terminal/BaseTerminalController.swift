@@ -59,6 +59,9 @@ class BaseTerminalController: NSWindowController,
     /// Set if the terminal view should show the pill overlay.
     @Published var pillOverlayIsVisible: Bool = false
 
+    /// True if this window shows the command help bar. Subclasses can turn it off.
+    var showsCommandHelpBar: Bool { true }
+
     /// True when any surface in this controller currently has an active bell.
     @Published private(set) var bell: Bool = false
 

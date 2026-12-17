@@ -64,20 +64,15 @@ extension Ghostty {
                 return nil
             }
 
-            // Load our configuration from files, CLI args, and then any referenced files.
-            if let path {
-                ghostty_config_load_file(cfg, path)
-            } else {
-                ghostty_config_load_default_files(cfg)
+            // Load the built-in light/dark theme pair first, so that the user
+            // configuration overrides it. We skip it when a config path is given,
+            // because then we load exactly that file (tests use this).
+            if path == nil,
+               let themeFile = DefaultTheme.configFile(loadUserFiles: { loadUserFiles(into: $0, at: nil) }) {
+                ghostty_config_load_file(cfg, themeFile)
             }
 
-            // We only load CLI args when not running in Xcode because in Xcode we
-            // pass some special parameters to control the debugger.
-            if !isRunningInXcode() {
-                ghostty_config_load_cli_args(cfg)
-            }
-
-            ghostty_config_load_recursive_files(cfg)
+            loadUserFiles(into: cfg, at: path)
 
             // TODO: we'd probably do some config loading here... for now we'd
             // have to do this synchronously. When we support config updating we can do
@@ -102,6 +97,23 @@ extension Ghostty {
             }
 
             return cfg
+        }
+
+        /// Load our configuration from files, CLI args, and then any referenced files.
+        private static func loadUserFiles(into cfg: ghostty_config_t, at path: String?) {
+            if let path {
+                ghostty_config_load_file(cfg, path)
+            } else {
+                ghostty_config_load_default_files(cfg)
+            }
+
+            // We only load CLI args when not running in Xcode because in Xcode we
+            // pass some special parameters to control the debugger.
+            if !isRunningInXcode() {
+                ghostty_config_load_cli_args(cfg)
+            }
+
+            ghostty_config_load_recursive_files(cfg)
         }
 
         // MARK: - Keybindings
